@@ -1,0 +1,152 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum MembershipRole {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+enum AgentActionStatus {
+  PROPOSED
+  DRAFTED
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+  EXECUTED
+  ABORTED
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  EXPIRED
+  CANCELLED
+}
+
+model User {
+  id          String           @id @default(cuid())
+  email       String           @unique
+  name        String
+  memberships TeamMembership[]
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+}
+
+model Workspace {
+  id               String            @id @default(cuid())
+  name             String
+  memberships      TeamMembership[]
+  storeConnections StoreConnection[]
+  tasks            Task[]
+  activities       Activity[]
+  eventLogs        EventLog[]
+  agentActions     AgentAction[]
+  approvalRequests ApprovalRequest[]
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+}
+
+model TeamMembership {
+  id          String         @id @default(cuid())
+  userId      String
+  workspaceId String
+  role        MembershipRole @default(MEMBER)
+  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace   Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, workspaceId])
+}
+
+model StoreConnection {
+  id            String         @id @default(cuid())
+  workspaceId   String
+  shopDomain    String         @unique
+  accessToken   String
+  scopes        String
+  installedAt   DateTime       @default(now())
+  workspace     Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  shopifyEvents ShopifyEvent[]
+}
+
+model ShopifyEvent {
+  id                String          @id @default(cuid())
+  storeConnectionId String
+  topic             String
+  eventId           String
+  payload           String
+  processedAt       DateTime?
+  createdAt         DateTime        @default(now())
+  storeConnection   StoreConnection @relation(fields: [storeConnectionId], references: [id], onDelete: Cascade)
+
+  @@unique([storeConnectionId, eventId])
+}
+
+model Task {
+  id          String    @id @default(cuid())
+  workspaceId String
+  title       String
+  status      String
+  priority    String
+  dueAt       DateTime?
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model Activity {
+  id          String    @id @default(cuid())
+  workspaceId String
+  type        String
+  message     String
+  metadata    String?
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdAt   DateTime  @default(now())
+}
+
+model EventLog {
+  id          String    @id @default(cuid())
+  workspaceId String
+  eventType   String
+  actorType   String
+  actorId     String
+  subjectType String
+  subjectId   String
+  payload     String?
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdAt   DateTime  @default(now())
+}
+
+model AgentAction {
+  id            String            @id @default(cuid())
+  workspaceId   String
+  agentType     String
+  actionType    String
+  rationale     String
+  status        AgentActionStatus @default(PROPOSED)
+  workspace     Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  approval      ApprovalRequest?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+}
+
+model ApprovalRequest {
+  id            String         @id @default(cuid())
+  workspaceId   String
+  agentActionId String         @unique
+  status        ApprovalStatus @default(PENDING)
+  requestedBy   String
+  reviewedBy    String?
+  notes         String?
+  workspace     Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  agentAction   AgentAction    @relation(fields: [agentActionId], references: [id], onDelete: Cascade)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+}
